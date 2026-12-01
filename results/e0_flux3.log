@@ -1,0 +1,31 @@
+attention backend: native
+transformer: Flux3Transformer2DModel | module: diffusers.models.transformers.transformer_flux3
+== transformer calls (step, call, sigma, hidden, encoder, |encoder|) ==
+   (0, 0, 1.0, (1, 1024, 128), (1, 80, 20480), 30676.77)
+   (0, 1, 1.0, (1, 1024, 128), (1, 80, 20480), 30639.8)
+   (1, 0, 0.8739, (1, 1024, 128), (1, 80, 20480), 30676.77)
+   (1, 1, 0.8739, (1, 1024, 128), (1, 80, 20480), 30639.8)
+== rope modules == {'pos_embed': ('Flux3PosEmbed', (80, 4), 'torch.float32')}
+== rope q/k pairs at step 0, call 0: 38 over 38 blocks ==
+   (S, segments, unbind): Counter({(1104, ('txt', 'img'), -1): 28, (80, ('txt',), -1): 5, (1024, ('img',), -1): 5})
+   q and k shapes always equal: True
+== SDPA == 225 calls | masks: {None, (1, 1, 80, 80)} | scales: {0.08838834764831845, None}
+== pair table ==
+   axis 0: 16 pairs, omega 1 .. 0.0001778
+   axis 1: 16 pairs, omega 1 .. 0.0001778
+   axis 2: 16 pairs, omega 1 .. 0.0001778
+   axis 3: 16 pairs, omega 1 .. 0.0001778
+== (0) SDPA query vs post-rope q: 0.00e+00  (vs post-rope k: 8.35e-01)
+== (1) rotation convention: err sign+ 6.12e-08, sign- 1.26e+00 -> +1
+== (2) angles rebuilt from decoded positions: max err 1.78e-06
+   text  axis 0:     1 values in [0.000, 0.000], step 0.000
+   text  axis 1:     1 values in [0.000, 0.000], step 0.000
+   text  axis 2:     1 values in [0.000, 0.000], step 0.000
+   text  axis 3:    80 values in [0.000, 79.000], step 1.000
+   image axis 0:     1 values in [0.000, 0.000], step 0.000
+   image axis 1:    32 values in [0.000, 15.500], step 0.500
+   image axis 2:    32 values in [0.000, 15.500], step 0.500
+   image axis 3:     1 values in [0.000, 0.000], step 0.000
+== (3) per-pair logit reconstruction: rel err 1.04e-07
+== (4) shift all ids by 17: rel output change 5.00e-07 (hook fired 2x)
+saved results/e0_flux3.pt

@@ -1,4 +1,4 @@
-cd /workspace/rope && bash setup.sh
+bash setup.sh
 export HF_HOME=/workspace/hf_cache
 tmux new -s rope
 
@@ -7,11 +7,12 @@ python run_e0.py --model flux2 | tee results/e0_flux2.log
 python run_e0.py --model flux3 | tee results/e0_flux3.log
 
 # Smoke test of E1/E2 (a few minutes), then plot
-python run_e12.py --model flux2 --n-prompts 2 --seeds 0 --steps 20 --log-every 5 --tag _smoke
-python plot_e12.py results/e12_flux2_1024_smoke.pt plots_smoke
+python run_e12.py --model flux3 --n-prompts 2 --seeds 0 --steps 20 --log-every 5 --tag _smoke
+python plot_e12.py results/e12_flux3_1024_smoke.pt plots_smoke
 
 # Full runs (set --call-index / --batch-index from the E0 call log first)
 python run_e12.py --model flux2
 python run_e12.py --model flux3
 python plot_e12.py results/e12_flux2_1024.pt plots_flux2
 python plot_e12.py results/e12_flux3_1024.pt plots_flux3
+

@@ -150,13 +150,16 @@ def run_e0(transformer, module_path, run_pipe, shift=17):
     probe.handlers.append(inv); probe.capture_inputs = True
     rope_found, rope_hooks = hook_rope_modules(transformer)
     sdpa_log, orig_sdpa = [], F.scaled_dot_product_attention
-    def sdpa(q, k, v, *args, **kw):
-        m = kw.get("attn_mask", args[0] if args else None)
-        if len(sdpa_log) < 500: sdpa_log.append((probe.block, None if m is None else tuple(m.shape), kw.get("scale")))
+    def sdpa(*args, **kw):
+        # torch signature: (query, key, value, attn_mask=None, dropout_p=0.0, is_causal=False, scale=None, enable_gqa=False)
+        q = kw["query"] if "query" in kw else args[0]
+        m = kw["attn_mask"] if "attn_mask" in kw else (args[3] if len(args) > 3 else None)
+        sc = kw["scale"] if "scale" in kw else (args[6] if len(args) > 6 else None)
+        if len(sdpa_log) < 500: sdpa_log.append((probe.block, None if m is None else tuple(m.shape), sc))
         s = inv.saved
         if s is not None and "sdpa_q" not in s and probe.block == s["block"]:
-            s["sdpa_q"] = q[probe.batch_index].transpose(0, 1).detach().double().cpu()   # [S, H, D]
-        return orig_sdpa(q, k, v, *args, **kw)
+            s["sdpa_q"] = q[probe.batch_index].transpose(0, 1).detach().double().cpu()   # [B,H,S,D] -> [S,H,D]
+        return orig_sdpa(*args, **kw)
     probe.install(); F.scaled_dot_product_attention = sdpa
     try: run_pipe()
     finally:
@@ -208,4 +211,98 @@ def run_e0(transformer, module_path, run_pipe, shift=17):
     zq, zk = zq_pre[:Q, h], to_complex(s["k_pre"], a, b)[:, h]                          # [Q, P], [S, P]
     L_pairs = (zq[:, None] * zk.conj()[None] * torch.exp(1j * sign * (th_re[:Q, None] - th_re[None]))).real.sum(-1)
     L_true = s["q_post"][:Q, h] @ s["k_post"][:, h].T
-    print(f"== (3) per-pair
+    print(f"== (3) per-pair logit reconstruction: rel err {((L_pairs - L_true).abs().max() / L_true.abs().max()).item():.2e}")
+
+    args, kwargs = probe.saved_inputs
+    out0 = transformer(*args, **kwargs)[0]
+    fired = [0]
+    def pre(mod, a_): fired[0] += 1; return (a_[0] + shift,) + tuple(a_[1:])
+    hks = [m.register_forward_pre_hook(pre) for m, _ in rope_found.values()]
+    try: out1 = transformer(*args, **kwargs)[0]
+    finally:
+        for hk in hks: hk.remove()
+    print(f"== (4) shift all ids by {shift}: rel output change "
+          f"{((out1 - out0).abs().max() / out0.abs().max()).item():.2e} (hook fired {fired[0]}x)")
+    return dict(pair_table=(a, b, axis, omega), sign=sign, positions=pos)
+
+# ------------------------------------------------------------------ E1 + E2
+class E12Collector:
+    """E2: per-pair q/k norms and coherence (pre-rope), per token segment.
+       E1: mean logit parts and attention vs image offset, for sampled image queries."""
+    def __init__(self, pair_table, log_steps, call_index=0, n_queries=256, central=0.5, max_r=96, scale=None, seed=0):
+        a, b, self.axis, self.omega = pair_table
+        self.a, self.b = torch.as_tensor(a), torch.as_tensor(b)
+        self.log_steps, self.call_index = set(log_steps), call_index
+        self.nq, self.central, self.max_r, self.scale = n_queries, central, max_r, scale
+        self.gen = torch.Generator().manual_seed(seed)
+        self.e1, self.e2, self._pos, self._qidx = {}, {}, {}, {}
+
+    @torch.no_grad()
+    def __call__(self, p, q_pre, q_post, k_pre, k_post, freqs, unbind):
+        if p.step not in self.log_steps or p.call != self.call_index: return
+        q_pre, q_post, k_pre, k_post = (t[p.batch_index].float() for t in (q_pre, q_post, k_pre, k_post))
+        S, H, D = q_pre.shape
+        seg, key = segments(S, p.n_txt, p.n_img), (round(p.sigma, 3), p.block)
+        for g, sl in seg.items():                                                    # ---- E2
+            for tag, x in (("q", q_pre), ("k", k_pre)):
+                z = to_complex(x[sl], self.a, self.b)                                # [n, H, P]
+                acc = self.e2.setdefault((*key, g, tag), [0, 0, 0])
+                acc[0] = acc[0] + z.abs().sum(0).cpu(); acc[1] = acc[1] + z.sum(0).cpu(); acc[2] += z.shape[0]
+        if "img" in seg:                                                             # ---- E1
+            if S not in self._pos:
+                self._pos[S] = decode_positions(pairs_and_angles(freqs, unbind, D)[2], self.axis, self.omega)
+            self._e1(key, q_pre, q_post, k_pre, k_post, seg, self._pos[S])
+
+    def _queries(self, grid):
+        k = (len(grid), int(grid.max()))
+        if k not in self._qidx:
+            n = grid.max(0).values + 1
+            lo = ((1 - self.central) / 2 * n).floor().long(); hi = n - lo
+            ok = ((grid >= lo) & (grid < hi)).all(1).nonzero().squeeze(1)
+            self._qidx[k] = ok[torch.randperm(len(ok), generator=self.gen)[: self.nq]]
+        return self._qidx[k]
+
+    def _e1(self, key, q_pre, q_post, k_pre, k_post, seg, pos):
+        img, dev = seg["img"], q_post.device
+        P = pos[img]
+        var = [ax for ax in range(P.shape[1]) if P[:, ax].std() > 1e-6]              # axes varying over the image
+        assert len(var) == 2, f"expected 2 varying axes over image tokens, got {var}"
+        grid = torch.stack([((P[:, ax] - P[:, ax].min()) / _step(P[:, ax])).round().long() for ax in var], 1)
+        rot = [i for i, ax in enumerate(self.axis) if ax in var]
+        sta = [i for i, ax in enumerate(self.axis) if ax not in var]                 # static between image tokens
+        ch = lambda ps: torch.cat([self.a[ps], self.b[ps]]).to(dev)
+        qi_local = self._queries(grid); qi = qi_local.to(dev) + img.start
+        sc = self.scale or q_post.shape[-1] ** -0.5
+        def logits(x, y, c=None):
+            xq, yk = x[qi].transpose(0, 1), y.transpose(0, 1)                         # [H, Q, D], [H, S, D]
+            if c is not None: xq, yk = xq[..., c], yk[..., c]
+            return torch.einsum("hqd,hkd->hqk", xq, yk) * sc
+        L = logits(q_post, k_post); A = L.softmax(-1)
+        X = {"attn": A[..., img], "logit": L[..., img],
+             "rot": logits(q_post, k_post, ch(rot))[..., img],
+             "rot_norope": logits(q_pre, k_pre, ch(rot))[..., img],
+             "static": logits(q_post, k_post, ch(sta))[..., img]}
+        gq = grid[qi_local]
+        dh, dw = gq[:, None, 0] - grid[None, :, 0], gq[:, None, 1] - grid[None, :, 1]   # [Q, N]
+        M = int(grid.max()) + 1
+        r = (dh.float() ** 2 + dw.float() ** 2).sqrt().round().long().clamp(max=self.max_r)
+        bins = {"radial": (r, torch.ones_like(r, dtype=torch.bool), self.max_r + 1),
+                "d_axis0": (dh + M, dw == 0, 2 * M + 1), "d_axis1": (dw + M, dh == 0, 2 * M + 1)}
+        for bname, (idx, ok, nb) in bins.items():
+            ix, okd = idx[ok].to(dev), ok.to(dev)
+            c = self.e1.setdefault((*key, bname, "count"), [0, 0]); c[0] = c[0] + torch.bincount(ix, minlength=nb).cpu()
+            for qn, x in X.items():
+                s = torch.zeros(x.shape[0], nb, device=dev).index_add_(1, ix, x[:, okd])
+                acc = self.e1.setdefault((*key, bname, qn), [0, 0]); acc[0] = acc[0] + s.cpu()
+        if "txt" in seg:
+            acc = self.e1.setdefault((*key, "text_mass"), [0, 0])
+            acc[0] = acc[0] + A[..., seg["txt"]].sum(-1).mean(-1).cpu(); acc[1] += 1
+
+    def summary(self):
+        out = {"axis": self.axis, "omega": self.omega, "e1": {}, "e2": {}}
+        for k, (sa, sz, n) in self.e2.items():
+            out["e2"][k] = {"mean_norm": sa / n, "coherence": sz.abs() / sa.clamp(min=1e-12)}
+        for k, (s, n) in self.e1.items():
+            if k[-1] == "count": continue
+            out["e1"][k] = s / n if k[-1] == "text_mass" else s / self.e1[(*k[:-1], "count")][0].clamp(min=1)
+        return out
