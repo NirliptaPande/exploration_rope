@@ -1,0 +1,25 @@
+logged sigmas: [1.0, 0.98, 0.961, 0.938, 0.906, 0.863, 0.809, 0.73, 0.602, 0.377, 0.224, 0.124]
+
+sigma=1.0: 792 heads
+   far (peak at r>=28)      heads=  15   share of all image attention=0.01
+   flat (max/min < 3)       heads= 159   share of all image attention=0.16
+   local (peak at r<=1)     heads= 218   share of all image attention=0.34
+   ring (peak inside)       heads= 400   share of all image attention=0.49
+
+sigma=0.906: 792 heads
+   far (peak at r>=28)      heads=   3   share of all image attention=0.00
+   flat (max/min < 3)       heads=  62   share of all image attention=0.05
+   local (peak at r<=1)     heads= 636   share of all image attention=0.83
+   ring (peak inside)       heads=  91   share of all image attention=0.11
+
+sigma=0.73: 792 heads
+   far (peak at r>=28)      heads=   2   share of all image attention=0.00
+   flat (max/min < 3)       heads=  48   share of all image attention=0.04
+   local (peak at r<=1)     heads= 724   share of all image attention=0.93
+   ring (peak inside)       heads=  18   share of all image attention=0.02
+
+sigma=0.124: 792 heads
+   flat (max/min < 3)       heads=  45   share of all image attention=0.04
+   local (peak at r<=1)     heads= 739   share of all image attention=0.95
+   ring (peak inside)       heads=   8   share of all image attention=0.01
+plots in plots_flux3

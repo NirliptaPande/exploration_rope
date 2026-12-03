@@ -14,6 +14,25 @@ def summarize(col):
         v = s / c.clamp(min=1); v[:, c == 0] = float("nan"); out["e1"][k] = v
     return out
 
+def raw(col):
+    e2 = {k: (v[0].clone(), v[1].clone(), v[2]) for k, v in col.e2.items()}
+    tm = {k: (v[0].clone(), v[1]) for k, v in col.e1.items() if k[-1] == "text_mass"}
+    return e2, tm
+
+def per_generation(cur, prev):
+    """Stats of one generation = difference of running sums. Head-averaged to keep it small."""
+    (e2c, tmc), (e2p, tmp) = cur, prev
+    g = {"e2": {}, "text_mass": {}}
+    for k, (sa, sz, n) in e2c.items():
+        psa, psz, pn = e2p.get(k, (0, 0, 0))
+        dsa, dsz, dn = sa - psa, sz - psz, n - pn
+        if dn: g["e2"][k] = {"mean_norm": (dsa / dn).mean(0),                          # [pairs]
+                             "coherence": (dsz.abs() / dsa.clamp(min=1e-12)).mean(0)}  # within this image
+    for k, (s, n) in tmc.items():
+        ps, pn = tmp.get(k, (0, 0))
+        if n - pn: g["text_mass"][k] = ((s - ps) / (n - pn)).mean().item()
+    return g
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", choices=["flux2", "flux3"], required=True)
@@ -43,13 +62,15 @@ if __name__ == "__main__":
 
     out = f"results/e12_{a.model}_{a.res}{a.tag}.pt"
     os.makedirs("results/images", exist_ok=True)
+    prev, gens = ({}, {}), []
     try:
         for i, p in enumerate(prompts):
             for s in a.seeds:
                 t0 = time.time(); probe.new_sample()
                 run(p, a.res, a.res, a.steps, s).save(f"results/images/{a.model}{a.tag}_{i:02d}_s{s}.png")
+                cur = raw(col); gens.append({"prompt": i, "seed": s, **per_generation(cur, prev)}); prev = cur
                 print(f"[{i + 1}/{len(prompts)} seed {s}] {time.time() - t0:.1f}s", flush=True)
-            torch.save(summarize(col), out)                    # checkpoint after every prompt
+            torch.save(summarize(col), out)
+            torch.save(gens, out.replace(".pt", "_per_gen.pt"))
     finally:
         probe.remove()
-    torch.save(summarize(col), out); print("saved", out)

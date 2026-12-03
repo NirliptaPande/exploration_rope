@@ -1,4 +1,4 @@
-# plot_e12.py   usage: python plot_e12.py results/e12_flux2_1024.pt plots_flux2
+# plot_e12.py
 import os, sys, numpy as np, torch, matplotlib
 matplotlib.use("Agg"); import matplotlib.pyplot as plt
 
