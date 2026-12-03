@@ -229,17 +229,30 @@ def run_e0(transformer, module_path, run_pipe, shift=17):
 class E12Collector:
     """E2: per-pair q/k norms and coherence (pre-rope), per token segment.
        E1: mean logit parts and attention vs image offset, for sampled image queries."""
-    def __init__(self, pair_table, log_steps, call_index=0, n_queries=256, central=0.5, max_r=96, scale=None, seed=0):
+    def __init__(self, pair_table, log_steps, call_index=0, n_queries=256, central=0.5, max_r=96, scale=None, seed=0, sigma_targets=None):
         a, b, self.axis, self.omega = pair_table
         self.a, self.b = torch.as_tensor(a), torch.as_tensor(b)
         self.log_steps, self.call_index = set(log_steps), call_index
         self.nq, self.central, self.max_r, self.scale = n_queries, central, max_r, scale
         self.gen = torch.Generator().manual_seed(seed)
         self.e1, self.e2, self._pos, self._qidx = {}, {}, {}, {}
+        self.sigma_targets = sorted(sigma_targets, reverse=True) if sigma_targets else None
+        self._last_step, self._next, self._log = None, 0, False
 
+    def _want(self, p):
+        if p.call != self.call_index: return False
+        if self.sigma_targets is None: return p.step in self.log_steps
+        if p.step != self._last_step:                         # decide once per denoising step
+            if p.step == 0: self._next = 0                    # new sample
+            self._last_step, hit = p.step, False
+            while self._next < len(self.sigma_targets) and p.sigma <= self.sigma_targets[self._next] + 1e-6:
+                self._next += 1; hit = True
+            self._log = hit
+        return self._log
+    
     @torch.no_grad()
     def __call__(self, p, q_pre, q_post, k_pre, k_post, freqs, unbind):
-        if p.step not in self.log_steps or p.call != self.call_index: return
+        if not self._want(p): return
         q_pre, q_post, k_pre, k_post = (t[p.batch_index].float() for t in (q_pre, q_post, k_pre, k_post))
         S, H, D = q_pre.shape
         seg, key = segments(S, p.n_txt, p.n_img), (round(p.sigma, 3), p.block)

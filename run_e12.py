@@ -35,7 +35,9 @@ if __name__ == "__main__":
 
     pipe, tf, run = load(a.model, torch.bfloat16)
     force_native_attention(tf)
-    col = E12Collector(e0["pair_table"], log_steps=range(0, a.steps, a.log_every), call_index=a.call_index)
+    log_steps = sorted(set(range(0, a.steps, a.log_every)) | {a.steps - 3, a.steps - 2, a.steps - 1})
+    col = E12Collector(e0["pair_table"], log_steps=log_steps, call_index=a.call_index)
+    # col = E12Collector(e0["pair_table"], log_steps=range(0, a.steps, a.log_every), call_index=a.call_index)
     probe = RopeProbe(tf, type(tf).__module__, batch_index=a.batch_index).install()
     probe.handlers.append(col)
 
