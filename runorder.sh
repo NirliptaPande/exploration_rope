@@ -15,3 +15,9 @@ python run_e12.py --model flux2
 python run_e12.py --model flux3
 python plot_e12.py results/e12_flux2_1024.pt plots_flux2 | tee plots_flux2/summary.txt
 python plot_e12.py results/e12_flux3_1024.pt plots_flux3 | tee plots_flux3/summary.txt
+
+#runs on additional experiments
+python e1_mass.py   results/e12_flux2_1024.pt plots_flux2
+python e2_diff.py   results/e12_flux2_1024.pt plots_flux2
+python text_mass.py results/e12_flux2_1024.pt plots_flux2
+python p2_check.py  results/e12_flux2_1024.pt
