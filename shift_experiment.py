@@ -6,7 +6,7 @@ from models import load
 from prompts import PROMPTS
 
 MODEL, BANDS = sys.argv[1], "--bands" in sys.argv
-STEP, SIDE, RES, STEPS, SEEDS = (1.0 if MODEL == "flux2" else 0.5), 64, 1024, 50, range(6)
+STEP, SIDE, RES, STEPS, SEEDS = (1.0 if MODEL == "flux2" else 0.5), 64, 1024, 50, range(3)
 SUBJECTS = {0: "fox", 4: "bowl", 5: "lighthouse", 6: "bicycle", 9: "dog", 17: "child", 19: "tree", 20: "toy dragon"}
 ALL = (0.0, 1.01)
 CONDS = ([("none", (0, 0), ALL, "all"), ("hw+16", (16, 16), ALL, "all"), ("hw+32", (32, 32), ALL, "all"),

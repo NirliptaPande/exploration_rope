@@ -1,0 +1,25 @@
+sigma=1.0    within 2 tokens 0.16 (uniform 0.005) | 3-10 0.33 (uniform 0.08) | >10 0.51 (uniform 0.91) | mean distance 14.1 (uniform 26.7)
+sigma=0.98   within 2 tokens 0.21 (uniform 0.005) | 3-10 0.34 (uniform 0.08) | >10 0.45 (uniform 0.91) | mean distance 12.7 (uniform 26.7)
+sigma=0.961  within 2 tokens 0.25 (uniform 0.005) | 3-10 0.33 (uniform 0.08) | >10 0.42 (uniform 0.91) | mean distance 12.0 (uniform 26.7)
+sigma=0.938  within 2 tokens 0.28 (uniform 0.005) | 3-10 0.32 (uniform 0.08) | >10 0.40 (uniform 0.91) | mean distance 11.6 (uniform 26.7)
+sigma=0.906  within 2 tokens 0.30 (uniform 0.005) | 3-10 0.31 (uniform 0.08) | >10 0.39 (uniform 0.91) | mean distance 11.2 (uniform 26.7)
+sigma=0.863  within 2 tokens 0.32 (uniform 0.005) | 3-10 0.30 (uniform 0.08) | >10 0.38 (uniform 0.91) | mean distance 10.9 (uniform 26.7)
+sigma=0.809  within 2 tokens 0.34 (uniform 0.005) | 3-10 0.29 (uniform 0.08) | >10 0.37 (uniform 0.91) | mean distance 10.6 (uniform 26.7)
+sigma=0.73   within 2 tokens 0.36 (uniform 0.005) | 3-10 0.28 (uniform 0.08) | >10 0.36 (uniform 0.91) | mean distance 10.3 (uniform 26.7)
+sigma=0.602  within 2 tokens 0.38 (uniform 0.005) | 3-10 0.27 (uniform 0.08) | >10 0.35 (uniform 0.91) | mean distance 10.0 (uniform 26.7)
+sigma=0.377  within 2 tokens 0.40 (uniform 0.005) | 3-10 0.25 (uniform 0.08) | >10 0.35 (uniform 0.91) | mean distance 9.8 (uniform 26.7)
+sigma=0.224  within 2 tokens 0.42 (uniform 0.005) | 3-10 0.24 (uniform 0.08) | >10 0.35 (uniform 0.91) | mean distance 9.8 (uniform 26.7)
+sigma=0.124  within 2 tokens 0.42 (uniform 0.005) | 3-10 0.23 (uniform 0.08) | >10 0.35 (uniform 0.91) | mean distance 9.8 (uniform 26.7)
+
+sigma=1.0    392 heads fall off >0.5 logit (distance 1->8); share created by rotation (image-mass weighted) = 0.84
+sigma=0.98   569 heads fall off >0.5 logit (distance 1->8); share created by rotation (image-mass weighted) = 0.63
+sigma=0.961  652 heads fall off >0.5 logit (distance 1->8); share created by rotation (image-mass weighted) = 0.56
+sigma=0.938  688 heads fall off >0.5 logit (distance 1->8); share created by rotation (image-mass weighted) = 0.54
+sigma=0.906  710 heads fall off >0.5 logit (distance 1->8); share created by rotation (image-mass weighted) = 0.53
+sigma=0.863  726 heads fall off >0.5 logit (distance 1->8); share created by rotation (image-mass weighted) = 0.53
+sigma=0.809  731 heads fall off >0.5 logit (distance 1->8); share created by rotation (image-mass weighted) = 0.54
+sigma=0.73   734 heads fall off >0.5 logit (distance 1->8); share created by rotation (image-mass weighted) = 0.54
+sigma=0.602  738 heads fall off >0.5 logit (distance 1->8); share created by rotation (image-mass weighted) = 0.56
+sigma=0.377  740 heads fall off >0.5 logit (distance 1->8); share created by rotation (image-mass weighted) = 0.58
+sigma=0.224  741 heads fall off >0.5 logit (distance 1->8); share created by rotation (image-mass weighted) = 0.59
+sigma=0.124  738 heads fall off >0.5 logit (distance 1->8); share created by rotation (image-mass weighted) = 0.61

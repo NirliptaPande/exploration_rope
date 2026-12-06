@@ -1,0 +1,7 @@
+condition              n   subj_dx  subj_dy  scene_dx scene_dy   (tokens; full text-anchor prediction for +c is -c)
+hw+16                    4    -6.12    -8.51    +0.00    +0.00
+hw+32                    4    -8.15   -11.62    +0.00    +0.00
+hw+32 early              4    -8.28   -11.64    +0.00    +0.00
+hw+32 late               4    +0.72    -0.49    +0.00    +0.00
+h+32                     4    -0.49   -12.57    +0.00    +0.00
+saved slides/shift_displacement + grids
