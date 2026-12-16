@@ -1,12 +1,14 @@
 # usage: python shift_experiment.py flux2            (main conditions)
 #        python shift_experiment.py flux2 --bands    (which frequency band carries the effect)
 #        python shift_experiment.py flux3            (uses cached FLUX.3 captions)
+#        python shift_experiment.py flux2 --small    (curve: small shifts and the anchor inside the image)
 import json, os, sys, numpy as np, torch
 from models import load
 from prompts import PROMPTS
 
-MODEL, BANDS = sys.argv[1], "--bands" in sys.argv
+MODEL, BANDS, SMALL = sys.argv[1], "--bands" in sys.argv, "--small" in sys.argv
 STEP, SIDE, RES, STEPS, SEEDS = (1.0 if MODEL == "flux2" else 0.5), 64, 1024, 50, range(3)
+if SMALL: SEEDS = range(6)                                # same seeds as the main conditions
 SUBJECTS = {0: "fox", 4: "bowl", 5: "lighthouse", 6: "bicycle", 9: "dog", 17: "child", 19: "tree", 20: "toy dragon"}
 ALL = (0.0, 1.01)
 CONDS = ([("none", (0, 0), ALL, "all"), ("hw+16", (16, 16), ALL, "all"), ("hw+32", (32, 32), ALL, "all"),
@@ -16,6 +18,10 @@ CONDS = ([("none", (0, 0), ALL, "all"), ("hw+16", (16, 16), ALL, "all"), ("hw+32
          if not BANDS else
          [("none", (0, 0), ALL, "all"), ("hw+32 fast", (32, 32), ALL, "fast"),
           ("hw+32 image-scale", (32, 32), ALL, "image"), ("hw+32 slow", (32, 32), ALL, "slow")])
+if SMALL:
+    CONDS = [("none", (0, 0), ALL, "all"), ("hw+4", (4, 4), ALL, "all"), ("hw+8", (8, 8), ALL, "all"),
+             ("hw-16", (-16, -16), ALL, "all"),            # negative: the text anchor sits inside the image
+             ("hw-32", (-32, -32), ALL, "all")]
 
 a, b, axis, omega = torch.load(f"results/e0_{MODEL}.pt", weights_only=False)["pair_table"]
 a, b, axis, omega = torch.as_tensor(a), torch.as_tensor(b), np.array(axis), np.array(omega)

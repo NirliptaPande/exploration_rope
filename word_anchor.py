@@ -2,6 +2,7 @@
 #
 #   python word_anchor.py                     # move the subject word to (h, w) = (48, 48)
 #   python word_anchor.py --target 16 48
+#   python word_anchor.py --early             # move the word only while sigma > 0.95, as in "hw+32 early"
 #   python measure_shift.py flux2_word        # subject displacement vs "none"
 #
 # Every text token normally sits at h = w = 0. Here the subject word's tokens get h, w = target, in the
@@ -19,6 +20,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--target", type=int, nargs=2, default=[48, 48], metavar=("H", "W"))
 ap.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])
 ap.add_argument("--steps", type=int, default=50)
+ap.add_argument("--early", action="store_true", help="move the word only while sigma > 0.95")
 a = ap.parse_args()
 
 RES = 1024
@@ -43,17 +45,21 @@ def token_positions(prompt, word):
 
 
 # ---- which pass is running: the prompt pass comes first in every step, then the empty-prompt pass
-state = {"move": None, "cond_ptr": None, "is_cond": False}
+state = {"move": None, "cond_ptr": None, "is_cond": False, "sigma": 1.0}
 def which_pass(module, args, kwargs):
     p = kwargs["encoder_hidden_states"].data_ptr()
     if state["cond_ptr"] is None:
         state["cond_ptr"] = p
     state["is_cond"] = p == state["cond_ptr"]
+    t = float(kwargs["timestep"].flatten()[0])
+    state["sigma"] = t / 1000 if t > 1.5 else t     # as in shift_experiment.py
 
 # ---- the intervention: give the chosen text tokens h, w = target
 def move_tokens(module, args):
     ids = args[0]
     if state["move"] is None or not state["is_cond"] or ids.shape[-2] == N_IMG:   # image call or empty-prompt pass
+        return None
+    if a.early and state["sigma"] <= 0.95:                                        # --early: first steps only
         return None
     x = ids.clone()
     x[state["move"], 1] = a.target[0]
@@ -70,11 +76,12 @@ meta = json.load(open(meta_path)) if os.path.exists(meta_path) else []
 done = {m["path"] for m in meta}                  # resumable
 
 h, w = a.target
+when = " early" if a.early else ""
 for i, label in SUBJECTS.items():
     word_idx, pad_idx = token_positions(PROMPTS[i], WORD[i])
     for seed in a.seeds:
-        for cond, move in (("none", None), (f"word@{h},{w}", word_idx), (f"pad@{h},{w}", pad_idx)):
-            path = f"{out}/{i:02d}_s{seed}_{cond.replace('@', '_').replace(',', '-')}.png"
+        for cond, move in (("none", None), (f"word@{h},{w}{when}", word_idx), (f"pad@{h},{w}{when}", pad_idx)):
+            path = f"{out}/{i:02d}_s{seed}_{cond.replace('@', '_').replace(',', '-').replace(' ', '_')}.png"
             if path in done:
                 continue
             state.update(move=move, cond_ptr=None)
